@@ -1,0 +1,76 @@
+/** @type {import('tailwindcss').Config} */
+export default {
+  content: [
+    "./index.html",
+    "./src/**/*.{js,ts,jsx,tsx}",
+  ],
+  theme: {
+    extend: {
+      colors: {
+        brand: {
+          50:  '#fdf4f8',
+          100: '#fbe8f2',
+          200: '#f9d0e6',
+          300: '#f4a8cf',
+          400: '#ec72b0',
+          500: '#e04d95',
+          600: '#cc2e79',
+          700: '#ab2063',
+          800: '#8d1e52',
+          900: '#751d47',
+          950: '#460a26',
+        },
+        accent: {
+          50:  '#fef9ee',
+          100: '#fef0d0',
+          200: '#fcdea0',
+          300: '#f9c565',
+          400: '#f7a830',
+          500: '#f58e0e',
+          600: '#e97008',
+          700: '#c2500b',
+          800: '#9b3e11',
+          900: '#7e3411',
+          950: '#441904',
+        },
+        sage: {
+          50:  '#f3f7f3',
+          100: '#e3ede3',
+          200: '#c8dbc9',
+          300: '#a1c0a3',
+          400: '#75a078',
+          500: '#548257',
+          600: '#406643',
+          700: '#355237',
+          800: '#2c422e',
+          900: '#253727',
+          950: '#101e12',
+        },
+      },
+      fontFamily: {
+        sans:    ['Outfit', 'system-ui', 'sans-serif'],
+        display: ['Playfair Display', 'Georgia', 'serif'],
+        arabic:  ['Noto Nastaliq Urdu', 'serif'],
+      },
+      animation: {
+        'fade-in':      'fadeIn 0.5s ease-out',
+        'slide-up':     'slideUp 0.4s ease-out',
+        'float':        'float 3s ease-in-out infinite',
+        'shimmer':      'shimmer 2s linear infinite',
+        'spin-slow':    'spin 8s linear infinite',
+      },
+      keyframes: {
+        fadeIn:  { from: { opacity: 0 },          to: { opacity: 1 } },
+        slideUp: { from: { opacity: 0, transform: 'translateY(20px)' }, to: { opacity: 1, transform: 'translateY(0)' } },
+        float:   { '0%,100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-8px)' } },
+        shimmer: { from: { backgroundPosition: '-200% 0' }, to: { backgroundPosition: '200% 0' } },
+      },
+      boxShadow: {
+        'soft':  '0 2px 15px -3px rgba(0,0,0,.07), 0 10px 20px -2px rgba(0,0,0,.04)',
+        'brand': '0 4px 24px -4px rgba(224,77,149,.35)',
+        'glow':  '0 0 30px rgba(224,77,149,.2)',
+      },
+    },
+  },
+  plugins: [],
+}
