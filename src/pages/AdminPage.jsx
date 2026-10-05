@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
-import logo from '../assets/logo.jpeg';
+import logo from '../assets/logo.png';
 
 const STATUS_OPTIONS = ['pending', 'processing', 'shipped', 'delivered', 'cancelled'];
 const STATUS_COLOR = {
@@ -276,6 +276,9 @@ function ProductsTab({ products, onAdd, onEdit, onView, onDelete, onToggleStatus
 // ── View Product Modal ──────────────────────────────────────────────────────
 function ViewProductModal({ isOpen, onClose, product }) {
   if (!isOpen || !product) return null;
+  
+  const images = (product.images && product.images.length > 0) ? product.images : [product.image];
+
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
       <div className="bg-white rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl animate-fade-in">
@@ -284,17 +287,19 @@ function ViewProductModal({ isOpen, onClose, product }) {
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><X size={20} /></button>
         </div>
         <div className="p-6 space-y-6">
-          <div className="flex gap-4">
-            <img src={product.image} alt={product.name} className="w-24 h-24 rounded-xl object-cover border border-gray-100 shadow-sm" />
-            <div>
-              <h4 className="text-xl font-bold text-gray-900">{product.name}</h4>
-              <p className="text-brand-600 font-semibold">{product.category}</p>
+          <div className="flex gap-4 overflow-x-auto pb-4">
+            {images.map((img, i) => (
+              <img key={i} src={img} alt={product.name} className="w-32 h-32 shrink-0 rounded-xl object-cover border border-gray-100 shadow-sm" />
+            ))}
+          </div>
+          <div>
+            <h4 className="text-xl font-bold text-gray-900">{product.name}</h4>
+            <p className="text-brand-600 font-semibold">{product.category}</p>
               <div className="mt-1 flex items-center gap-2">
                 <span className="text-lg font-bold text-gray-900">Rs. {product.price.toLocaleString()}</span>
                 {product.originalPrice && <span className="text-sm text-gray-400 line-through">Rs. {product.originalPrice.toLocaleString()}</span>}
               </div>
             </div>
-          </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="p-3 bg-gray-50 rounded-xl">
               <div className="text-xs text-gray-400 uppercase font-bold mb-1">Status</div>
@@ -333,7 +338,7 @@ function ViewProductModal({ isOpen, onClose, product }) {
 // ── Product Modal (Add/Edit) ─────────────────────────────────────────────────
 function ProductModal({ isOpen, onClose, onSave, product }) {
   const [form, setForm] = useState({ name: '', category: 'Clay Art', price: '', originalPrice: '', description: '', featured: false, inStock: true, active: true });
-  const [image, setImage] = useState(null);
+  const [images, setImages] = useState([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -348,10 +353,10 @@ function ProductModal({ isOpen, onClose, onSave, product }) {
         inStock: product.inStock !== false,
         active: product.active !== false
       });
-      setImage(null);
+      setImages([]);
     } else {
       setForm({ name: '', category: 'Clay Art', price: '', originalPrice: '', description: '', featured: false, inStock: true, active: true });
-      setImage(null);
+      setImages([]);
     }
   }, [product, isOpen]);
 
@@ -359,12 +364,16 @@ function ProductModal({ isOpen, onClose, onSave, product }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!image && !product) return toast.error('Please select an image');
+    if (!product && images.length === 0) return toast.error('Please select at least 1 image');
+    if (images.length > 5) return toast.error('Maximum 5 images allowed');
     
     setLoading(true);
     const fd = new FormData();
     Object.entries(form).forEach(([k, v]) => fd.append(k, v));
-    if (image) fd.append('image', image);
+    
+    if (images.length > 0) {
+      images.forEach(img => fd.append('images', img));
+    }
 
     const res = await onSave(product ? (product._id || product.id) : fd, product ? fd : undefined);
     setLoading(false);
@@ -405,17 +414,56 @@ function ProductModal({ isOpen, onClose, onSave, product }) {
             <textarea className="input h-24 resize-none" value={form.description} onChange={e => setForm({...form, description: e.target.value})} />
           </div>
           <div>
-            <label className="label">Product Image {product && '(Optional if not changing)'}</label>
+            <label className="label">Product Images (Min: 1, Max: 5) {product && '(Optional if not changing)'}</label>
             <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-xl hover:border-brand-400 transition-colors cursor-pointer relative">
-              <input type="file" className="absolute inset-0 opacity-0 cursor-pointer" onChange={e => setImage(e.target.files[0])} accept="image/*" />
+              <input 
+                type="file" 
+                multiple 
+                className="absolute inset-0 opacity-0 cursor-pointer z-10" 
+                onChange={e => {
+                  const newFiles = Array.from(e.target.files);
+                  setImages(prev => {
+                    const combined = [...prev, ...newFiles];
+                    if (combined.length > 5) {
+                      toast.error('Maximum 5 images allowed');
+                      return combined.slice(0, 5);
+                    }
+                    return combined;
+                  });
+                }} 
+                accept="image/*" 
+              />
               <div className="space-y-1 text-center">
                 <ImageIcon className="mx-auto h-12 w-12 text-gray-400" />
-                <div className="flex text-sm text-gray-600">
-                  <span className="text-brand-600 font-semibold">{image ? image.name : (product ? 'Change image' : 'Upload a file')}</span>
+                <div className="flex text-sm text-gray-600 justify-center">
+                  <span className="text-brand-600 font-semibold">
+                    {images.length > 0 ? 'Add more files' : (product ? 'Change images' : 'Upload files')}
+                  </span>
                 </div>
-                <p className="text-xs text-gray-500">PNG, JPG, GIF up to 10MB</p>
+                <p className="text-xs text-gray-500">PNG, JPG, GIF up to 10MB each</p>
               </div>
             </div>
+            
+            {images.length > 0 && (
+              <div className="mt-3 flex gap-2 overflow-x-auto pb-2">
+                {images.map((file, i) => (
+                  <div key={i} className="relative w-16 h-16 shrink-0">
+                    <img 
+                      src={URL.createObjectURL(file)} 
+                      alt="" 
+                      className="w-full h-full object-cover rounded-lg border border-gray-200" 
+                    />
+                    <button 
+                      type="button" 
+                      onClick={() => setImages(prev => prev.filter((_, idx) => idx !== i))}
+                      className="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center text-xs shadow-sm hover:bg-red-600 z-20"
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
           <div className="flex flex-wrap gap-x-6 gap-y-3 pt-2">
             <label className="flex items-center gap-2 cursor-pointer">

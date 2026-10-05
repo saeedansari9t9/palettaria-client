@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Share2, Mail, MessageCircle, Send } from 'lucide-react';
 import toast from 'react-hot-toast';
+import contactBg from '../assets/about2.png';
 
 export default function ContactPage() {
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' });
@@ -17,9 +18,19 @@ export default function ContactPage() {
 
   return (
     <div className="min-h-screen pt-20 bg-gray-50">
-      <div className="bg-gradient-to-r from-brand-500 to-brand-700 py-14 text-center text-white mb-12">
-        <h1 className="font-display text-4xl font-bold mb-2">Get in Touch</h1>
-        <p className="text-brand-100">Custom orders, questions, or just a hello? We'd love to hear from you!</p>
+      <div 
+        className="relative py-28 md:py-40 text-center text-white bg-cover bg-center bg-no-repeat overflow-hidden mb-12"
+        style={{
+          backgroundImage: `url(${contactBg})`,
+        }}
+      >
+        {/* Dark overlay for readability */}
+        <div className="absolute inset-0 bg-black/30" />
+        
+        <div className="relative z-10">
+          <h1 className="font-display text-4xl font-bold mb-2">Contact Us</h1>
+          <p className="text-brand-100">Custom orders, questions, or just a hello? We'd love to hear from you!</p>
+        </div>
       </div>
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-20">

@@ -1,15 +1,24 @@
 import { Share2, Heart, Palette, Sparkles, Moon, Globe, Flower } from 'lucide-react';
 import logo from '../assets/logo.jpeg';
+import aboutBg from '../assets/about2.png';
 
 export default function AboutPage() {
   return (
     <div className="min-h-screen pt-20">
       {/* Hero */}
-      <section className="bg-gradient-to-br from-brand-50 to-accent-50 py-20 text-center px-4">
-        <div className="max-w-3xl mx-auto">
-          <img src={logo} alt="Palettaria Logo" className="w-24 h-24 mx-auto rounded-full object-cover shadow-brand mb-6" />
-          <h1 className="font-display text-4xl md:text-5xl font-bold text-gray-900 mb-4">About Palettaria</h1>
-          <p className="text-xl text-gray-600 leading-relaxed">
+      <section 
+        className="relative py-24 md:py-36 text-center text-white bg-cover bg-center bg-no-repeat overflow-hidden"
+        style={{
+          backgroundImage: `url(${aboutBg})`,
+        }}
+      >
+        {/* Dark overlay for readability */}
+        <div className="absolute inset-0 bg-black/40" />
+        
+        <div className="relative z-10 max-w-3xl mx-auto px-4">
+          {/* <img src={logo} alt="Palettaria Logo" className="w-24 h-24 mx-auto rounded-full object-cover shadow-brand mb-6 border-2 border-white/20" /> */}
+          <h1 className="font-display text-4xl md:text-5xl font-bold text-white mb-4">About Palettaria</h1>
+          <p className="text-xl text-gray-200 leading-relaxed">
             Where Imagination Meets Creation<br />
             Gifts · Clay · Calligraphy · Paint · Handmade Accessories
           </p>

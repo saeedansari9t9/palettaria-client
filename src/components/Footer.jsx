@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Share2, Heart, MapPin, Mail, Phone, Globe } from 'lucide-react';
-import logo from '../assets/logo.jpeg';
+import logo from '../assets/logo-white.png';
 
 export default function Footer() {
   return (

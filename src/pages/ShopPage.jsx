@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { SlidersHorizontal, Search, ChevronDown, X, Palette } from 'lucide-react';
 import { useProductStore, CATEGORIES } from '../store';
 import ProductCard from '../components/ProductCard';
+import shopBg from '../assets/shop1.png';
 
 const SORT_OPTIONS = [
   { value: 'featured',  label: 'Featured' },
@@ -49,9 +50,19 @@ export default function ShopPage() {
   return (
     <div className="min-h-screen bg-gray-50 pt-20">
       {/* Header */}
-      <div className="bg-gradient-to-r from-brand-500 to-brand-700 py-12 text-center text-white">
-        <h1 className="font-display text-4xl font-bold mb-2">Our Collection</h1>
-        <p className="text-brand-100">Handmade with love — {storeProducts.length} unique products</p>
+      <div 
+        className="relative py-28 md:py-40 text-center text-white bg-cover bg-center bg-no-repeat overflow-hidden"
+        style={{
+          backgroundImage: `url(${shopBg})`,
+        }}
+      >
+        {/* Dark overlay for readability */}
+        <div className="absolute inset-0 bg-black/30" />
+        
+        <div className="relative z-10">
+          <h1 className="font-display text-4xl font-bold mb-2">Our Collection</h1>
+          <p className="text-brand-100">Handmade with love — {storeProducts.length} unique products</p>
+        </div>
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">

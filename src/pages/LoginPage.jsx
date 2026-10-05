@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import Login from '../components/auth/Login';
 import Signup from '../components/auth/Signup';
-import logo from '../assets/logo.jpeg';
+import logo from '../assets/logo.png';
 
 export default function LoginPage() {
   const [mode, setMode] = useState('login'); // 'login' | 'register'

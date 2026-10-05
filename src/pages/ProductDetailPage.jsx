@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ShoppingBag, Star, ArrowLeft, Plus, Minus, Truck, Shield, RefreshCw, Search } from 'lucide-react';
-
+import { useProductStore, useCartStore } from '../store';
+import toast from 'react-hot-toast';
+import ProductCard from '../components/ProductCard';
 export default function ProductDetailPage() {
   const { id } = useParams();
   const { products, fetchProducts, loading } = useProductStore();
@@ -25,7 +27,7 @@ export default function ProductDetailPage() {
   );
 
   const related = products.filter(p => p.category === product.category && (p._id !== product._id && p.id !== product.id)).slice(0, 4);
-  const images = product.images || [product.image];
+  const images = (product.images && product.images.length > 0) ? product.images : [product.image];
   const discount = product.originalPrice
     ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
     : 0;
