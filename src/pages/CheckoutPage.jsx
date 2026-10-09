@@ -1,15 +1,77 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useCartStore, useOrderStore } from '../store';
-import { CheckCircle, CreditCard, Truck, Building2, Smartphone } from 'lucide-react';
+import { CheckCircle, CreditCard, Truck, Building2, Smartphone, MessageCircle, ExternalLink } from 'lucide-react';
 import toast from 'react-hot-toast';
 
+const WHATSAPP_PHONE = import.meta.env.VITE_WHATSAPP_PHONE || '923278282721';
+
+const getCleanWhatsAppPhone = (phone = WHATSAPP_PHONE) => {
+  let clean = String(phone).replace(/[^0-9]/g, '');
+  if (clean.startsWith('0')) {
+    clean = '92' + clean.slice(1);
+  }
+  return clean || '923278282721';
+};
+
+export const createWhatsAppUrl = (phone, text) => {
+  const cleanPhone = getCleanWhatsAppPhone(phone);
+  return `https://api.whatsapp.com/send/?phone=${cleanPhone}&text=${encodeURIComponent(text)}`;
+};
+
 const PAYMENT_METHODS = [
+  {
+    id: 'whatsapp',
+    label: 'Order Directly via WhatsApp',
+    icon: <MessageCircle size={20} className="text-[#25D366]" />,
+    desc: 'Instant confirmation & chat on WhatsApp with full items, specifications & address',
+    badge: 'Direct & Fast'
+  },
   { id: 'cod',           label: 'Cash on Delivery',  icon: <Truck size={18} />,       desc: 'Pay when you receive your order' },
-  { id: 'jazzcash',      label: 'JazzCash',           icon: <Smartphone size={18} />,  desc: 'Send to 03XX-XXXXXXX' },
-  { id: 'easypaisa',     label: 'EasyPaisa',          icon: <Smartphone size={18} />,  desc: 'Send to 03XX-XXXXXXX' },
+  { id: 'jazzcash',      label: 'JazzCash',           icon: <Smartphone size={18} />,  desc: 'Send to 0327-8282721' },
+  { id: 'easypaisa',     label: 'EasyPaisa',          icon: <Smartphone size={18} />,  desc: 'Send to 0327-8282721' },
   { id: 'bank_transfer', label: 'Bank Transfer',      icon: <Building2 size={18} />,   desc: 'Meezan / HBL — details after order' },
 ];
+
+export const buildWhatsAppOrderMessage = ({ orderId, form, items, subtotal, shipping, total, paymentMethod }) => {
+  let msg = `🎨 *PALETTARIA - NEW ORDER*\n`;
+  if (orderId) msg += `📋 *Order ID:* #${orderId}\n`;
+  msg += `─────────────────────────\n\n`;
+
+  msg += `👤 *CUSTOMER DETAILS*\n`;
+  msg += `• *Name:* ${form.name}\n`;
+  msg += `• *Phone:* ${form.phone}\n`;
+  if (form.email) msg += `• *Email:* ${form.email}\n`;
+  msg += `• *Delivery Address:* ${form.address}${form.city ? ', ' + form.city : ''}\n`;
+  if (form.note && form.note.trim()) {
+    msg += `• *Special Notes / Color / Custom Request:* ${form.note.trim()}\n`;
+  }
+
+  msg += `\n🛒 *ORDER ITEMS (${items.length})*\n`;
+  items.forEach((item, idx) => {
+    msg += `\n${idx + 1}. *${item.name}*\n`;
+    msg += `   • *Quantity:* ${item.qty}\n`;
+    msg += `   • *Price:* Rs. ${(item.price * item.qty).toLocaleString()} (Rs. ${item.price.toLocaleString()} each)\n`;
+
+    const specs = (item.specifications || []).filter(s => s && s.key && s.value && s.value.trim() !== '');
+    if (specs.length > 0) {
+      msg += `   • *Specifications & Details:*\n`;
+      specs.forEach(s => {
+        msg += `     - ${s.key}: ${s.value}\n`;
+      });
+    }
+  });
+
+  msg += `\n─────────────────────────\n`;
+  msg += `💰 *Subtotal:* Rs. ${subtotal.toLocaleString()}\n`;
+  msg += `🚚 *Shipping:* ${shipping === 0 ? 'FREE' : `Rs. ${shipping.toLocaleString()}`}\n`;
+  msg += `✨ *Total Payable:* Rs. ${total.toLocaleString()}\n`;
+  msg += `💳 *Payment Option:* ${paymentMethod === 'whatsapp' ? 'Direct WhatsApp Order' : paymentMethod?.toUpperCase()}\n`;
+  msg += `─────────────────────────\n\n`;
+  msg += `_Please confirm my order and share delivery details. Thank you!_ ✨`;
+
+  return msg;
+};
 
 export default function CheckoutPage() {
   const { items, clearCart } = useCartStore();
@@ -19,7 +81,7 @@ export default function CheckoutPage() {
   const [placedOrder, setPlacedOrder] = useState(null);
 
   const [form, setForm] = useState({
-    name: '', email: '', phone: '', address: '', city: '', note: '', payment: 'cod'
+    name: '', email: '', phone: '', address: '', city: '', note: '', payment: 'whatsapp'
   });
 
   const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
@@ -37,27 +99,77 @@ export default function CheckoutPage() {
     setStep(2);
   };
 
-  const handlePlaceOrder = async () => {
+  const executeOrder = async (chosenPayment) => {
+    const paymentMethod = chosenPayment || form.payment;
+    const isWhatsApp = paymentMethod === 'whatsapp';
+
+    // Prepare popup before async call to avoid browser blocking
+    let win = null;
+    if (isWhatsApp) {
+      win = window.open('about:blank', '_blank');
+    }
+
     const orderData = {
       customer: form.name,
       email: form.email,
       phone: form.phone,
-      address: `${form.address}, ${form.city}`,
-      items: items.map(i => ({ id: i._id || i.id, name: i.name, price: i.price, qty: i.qty })),
+      address: `${form.address}${form.city ? ', ' + form.city : ''}`,
+      items: items.map(i => ({
+        id: i._id || i.id,
+        name: i.name,
+        price: i.price,
+        qty: i.qty,
+        specifications: i.specifications || []
+      })),
       total,
-      paymentMethod: form.payment,
+      paymentMethod,
       note: form.note,
     };
 
     const res = await addOrder(orderData);
     if (res.ok) {
       setPlacedOrder(res.data);
+      const cleanPhone = getCleanWhatsAppPhone(WHATSAPP_PHONE);
+      const msg = buildWhatsAppOrderMessage({
+        orderId: res.data.id,
+        form: { ...form, payment: paymentMethod },
+        items,
+        subtotal,
+        shipping,
+        total,
+        paymentMethod
+      });
+      const whatsappUrl = createWhatsAppUrl(WHATSAPP_PHONE, msg);
+
+      if (isWhatsApp) {
+        if (win) {
+          win.location.href = whatsappUrl;
+        } else {
+          window.open(whatsappUrl, '_blank');
+        }
+      } else if (win) {
+        win.close();
+      }
+
       clearCart();
       setStep(3);
-      toast.success('Order placed successfully! 🎉');
+      toast.success(isWhatsApp ? 'Order saved! Redirecting to WhatsApp... 💬' : 'Order placed successfully! 🎉');
     } else {
+      if (win) win.close();
       toast.error(res.error || 'Failed to place order');
     }
+  };
+
+  const handlePlaceOrder = () => executeOrder(form.payment);
+
+  const handleQuickWhatsAppOrder = (e) => {
+    e.preventDefault();
+    if (!form.name || !form.phone || !form.address) {
+      toast.error('Please enter Name, Phone and Delivery Address');
+      return;
+    }
+    setForm(f => ({ ...f, payment: 'whatsapp' }));
+    executeOrder('whatsapp');
   };
 
   if (items.length === 0 && step !== 3) {
@@ -71,30 +183,58 @@ export default function CheckoutPage() {
   }
 
   // ── Step 3: Success ──────────────────────────────────────
-  if (step === 3) return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center pt-20 px-4">
-      <div className="card max-w-lg w-full p-8 text-center animate-fade-in">
-        <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-          <CheckCircle size={40} className="text-green-500" />
-        </div>
-        <h2 className="font-display text-2xl font-bold text-gray-900 mb-2">Order Placed! 🎉</h2>
-        <p className="text-gray-600 mb-1">Order ID: <span className="font-bold text-brand-600">{placedOrder?.id}</span></p>
-        <p className="text-gray-500 text-sm mb-6">
-          We've received your order and will be in touch soon. Check your WhatsApp / DMs for updates!
-        </p>
-        {form.payment !== 'cod' && (
-          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6 text-sm text-amber-800">
-            <p className="font-semibold mb-1">Payment Instructions</p>
-            <p>Please send your payment screenshot to <strong>@palettaria</strong> on Instagram or WhatsApp to confirm your order.</p>
+  if (step === 3) {
+    const cleanPhone = getCleanWhatsAppPhone(WHATSAPP_PHONE);
+    const finalItems = placedOrder?.items?.length ? placedOrder.items : items;
+    const finalMsg = buildWhatsAppOrderMessage({
+      orderId: placedOrder?.id,
+      form,
+      items: finalItems,
+      subtotal,
+      shipping,
+      total,
+      paymentMethod: form.payment
+    });
+    const finalWhatsAppUrl = createWhatsAppUrl(WHATSAPP_PHONE, finalMsg);
+
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center pt-20 px-4 py-12">
+        <div className="card max-w-lg w-full p-8 text-center animate-fade-in shadow-xl">
+          <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <CheckCircle size={40} className="text-green-500" />
           </div>
-        )}
-        <div className="flex gap-3">
-          <Link to="/orders" className="btn-secondary flex-1 justify-center">View Orders</Link>
-          <Link to="/shop" className="btn-primary flex-1 justify-center">Shop More</Link>
+          <h2 className="font-display text-2xl font-bold text-gray-900 mb-2">Order Placed! 🎉</h2>
+          <p className="text-gray-600 mb-1">Order ID: <span className="font-bold text-brand-600">{placedOrder?.id}</span></p>
+          <p className="text-gray-500 text-sm mb-6">
+            We've saved your order in our system. You can connect with us directly on WhatsApp!
+          </p>
+
+          {/* Prominent WhatsApp Link */}
+          <a
+            href={finalWhatsAppUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mb-4 inline-flex items-center justify-center gap-2.5 w-full py-4 px-6 rounded-full bg-[#25D366] hover:bg-[#20ba5a] text-white font-semibold transition-all shadow-md active:scale-95 text-base"
+          >
+            <MessageCircle size={22} />
+            {form.payment === 'whatsapp' ? 'Open WhatsApp Chat' : 'Confirm Order on WhatsApp'}
+          </a>
+
+          {form.payment !== 'whatsapp' && form.payment !== 'cod' && (
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6 text-sm text-amber-800 text-left">
+              <p className="font-semibold mb-1">📌 Payment Verification</p>
+              <p>Please send your payment screenshot on WhatsApp to confirm your order.</p>
+            </div>
+          )}
+
+          <div className="flex gap-3 mt-3">
+            <Link to="/orders" className="btn-secondary flex-1 justify-center py-3">View Orders</Link>
+            <Link to="/shop" className="btn-primary flex-1 justify-center py-3">Shop More</Link>
+          </div>
         </div>
       </div>
-    </div>
-  );
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-50 pt-20">
@@ -145,12 +285,23 @@ export default function CheckoutPage() {
                   <input className="input" placeholder="e.g. Lahore, Karachi, Islamabad" value={form.city} onChange={set('city')} />
                 </div>
                 <div>
-                  <label className="label">Special Instructions / Custom Notes</label>
-                  <textarea className="input resize-none h-20" placeholder="e.g. Custom colour, specific design request..." value={form.note} onChange={set('note')} />
+                  <label className="label">Special Instructions / Custom Requests (Colors, Variants, Notes)</label>
+                  <textarea className="input resize-none h-20" placeholder="e.g. Custom colour choice, specific size, name lettering..." value={form.note} onChange={set('note')} />
                 </div>
-                <button type="submit" className="btn-primary w-full justify-center py-4">
-                  Continue to Payment →
-                </button>
+
+                <div className="flex flex-col sm:flex-row gap-3 pt-2">
+                  <button type="submit" className="btn-primary flex-1 justify-center py-4 cursor-pointer">
+                    Continue to Payment →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleQuickWhatsAppOrder}
+                    className="inline-flex items-center justify-center gap-2 px-6 py-4 rounded-full border-2 border-[#25D366] text-[#128C7E] hover:bg-[#25D366]/10 font-semibold transition-all cursor-pointer text-sm shadow-xs"
+                  >
+                    <MessageCircle size={18} className="text-[#25D366]" />
+                    Direct Order via WhatsApp
+                  </button>
+                </div>
               </form>
             )}
 
@@ -164,7 +315,11 @@ export default function CheckoutPage() {
                       <label
                         key={m.id}
                         className={`flex items-center gap-4 p-4 rounded-xl border-2 cursor-pointer transition-all ${
-                          form.payment === m.id ? 'border-brand-500 bg-brand-50' : 'border-gray-200 hover:border-brand-300'
+                          form.payment === m.id
+                            ? m.id === 'whatsapp'
+                              ? 'border-[#25D366] bg-[#25D366]/5 shadow-xs'
+                              : 'border-brand-500 bg-brand-50 shadow-xs'
+                            : 'border-gray-200 hover:border-brand-300'
                         }`}
                       >
                         <input
@@ -175,16 +330,34 @@ export default function CheckoutPage() {
                           onChange={set('payment')}
                           className="accent-brand-500"
                         />
-                        <span className="text-brand-600">{m.icon}</span>
-                        <div>
-                          <p className="font-semibold text-gray-900 text-sm">{m.label}</p>
-                          <p className="text-xs text-gray-500">{m.desc}</p>
+                        <span className="shrink-0">{m.icon}</span>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <p className="font-semibold text-gray-900 text-sm">{m.label}</p>
+                            {m.badge && (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#25D366]/15 text-[#128C7E] uppercase tracking-wider">
+                                {m.badge}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-gray-500 mt-0.5">{m.desc}</p>
                         </div>
                       </label>
                     ))}
                   </div>
 
-                  {form.payment !== 'cod' && (
+                  {form.payment === 'whatsapp' && (
+                    <div className="mt-4 p-4 bg-[#25D366]/10 rounded-xl border border-[#25D366]/30 text-sm text-[#128C7E]">
+                      <p className="font-semibold flex items-center gap-1.5 mb-1">
+                        <MessageCircle size={16} /> Instant WhatsApp Order:
+                      </p>
+                      <p className="text-xs leading-relaxed text-gray-700">
+                        When you place this order, it will automatically open WhatsApp with your full address, item list, and specifications. You can chat directly with us to confirm!
+                      </p>
+                    </div>
+                  )}
+
+                  {form.payment !== 'whatsapp' && form.payment !== 'cod' && (
                     <div className="mt-4 p-4 bg-amber-50 rounded-xl border border-amber-200 text-sm text-amber-800">
                       <p className="font-semibold">📌 After placing order:</p>
                       <p>Send payment screenshot to <strong>@palettaria</strong> on Instagram or WhatsApp to confirm your order.</p>
@@ -193,10 +366,23 @@ export default function CheckoutPage() {
                 </div>
 
                 <div className="flex gap-3">
-                  <button onClick={() => setStep(1)} className="btn-ghost px-6">← Back</button>
-                  <button onClick={handlePlaceOrder} className="btn-primary flex-1 justify-center py-4">
-                    Place Order — Rs. {total.toLocaleString()}
-                  </button>
+                  <button onClick={() => setStep(1)} className="btn-ghost px-6 cursor-pointer">← Back</button>
+                  {form.payment === 'whatsapp' ? (
+                    <button
+                      onClick={handlePlaceOrder}
+                      className="flex-1 py-4 text-white font-semibold rounded-full bg-[#25D366] hover:bg-[#20ba5a] flex items-center justify-center gap-2.5 shadow-lg active:scale-95 transition-all cursor-pointer text-base"
+                    >
+                      <MessageCircle size={20} />
+                      Order via WhatsApp — Rs. {total.toLocaleString()}
+                    </button>
+                  ) : (
+                    <button
+                      onClick={handlePlaceOrder}
+                      className="btn-primary flex-1 justify-center py-4 cursor-pointer text-base"
+                    >
+                      Place Order — Rs. {total.toLocaleString()}
+                    </button>
+                  )}
                 </div>
               </div>
             )}
@@ -205,13 +391,18 @@ export default function CheckoutPage() {
           {/* Order Summary Sidebar */}
           <div className="card p-6 h-fit sticky top-24">
             <h2 className="font-semibold text-gray-900 mb-4">Your Order</h2>
-            <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
+            <div className="space-y-3.5 max-h-72 overflow-y-auto pr-1">
               {items.map(item => (
                 <div key={item.id} className="flex gap-3 text-sm">
                   <img src={item.image} alt={item.name} className="w-12 h-12 rounded-lg object-cover shrink-0" />
                   <div className="flex-1 min-w-0">
                     <p className="font-medium text-gray-800 line-clamp-1">{item.name}</p>
-                    <p className="text-gray-500">×{item.qty}</p>
+                    <p className="text-gray-500 text-xs">×{item.qty}</p>
+                    {item.specifications && item.specifications.filter(s => s && s.value).length > 0 && (
+                      <p className="text-[11px] text-gray-400 truncate mt-0.5">
+                        {item.specifications.filter(s => s && s.value).map(s => `${s.key}: ${s.value}`).join(' • ')}
+                      </p>
+                    )}
                   </div>
                   <span className="font-semibold text-gray-900 shrink-0">Rs. {(item.price * item.qty).toLocaleString()}</span>
                 </div>

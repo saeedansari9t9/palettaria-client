@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Sparkles, Star, Package, Truck, RefreshCw, Palette, Flower, Moon, Heart, Camera, Globe, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { useProductStore } from '../store';
+import { useEffect, useState, useMemo } from 'react';
+import { useProductStore, useCategoryStore } from '../store';
 import ProductCard from '../components/ProductCard';
 import headerBg from '../assets/header.png';
 
@@ -27,13 +27,15 @@ const TESTIMONIALS = [
 
 export default function HomePage() {
   const { products, fetchProducts } = useProductStore();
+  const { categories, fetchCategories } = useCategoryStore();
   
   const [itemsPerView, setItemsPerView] = useState(4);
   const [currentIndex, setCurrentIndex] = useState(0);
   
   useEffect(() => {
     fetchProducts();
-  }, [fetchProducts]);
+    fetchCategories();
+  }, [fetchProducts, fetchCategories]);
 
   useEffect(() => {
     const updateView = () => {
@@ -56,6 +58,24 @@ export default function HomePage() {
     }, 5000);
     return () => clearInterval(timer);
   }, [maxIndex]);
+
+  const dynamicCategories = useMemo(() => {
+    if (!categories || categories.length === 0) return HERO_CATEGORIES;
+    const mapped = categories.slice(0, 3).map(cat => {
+      const match = HERO_CATEGORIES.find(h => h.label.toLowerCase() === cat.name.toLowerCase());
+      return {
+        label: cat.name,
+        icon: match ? match.icon : <Sparkles size={32} className="text-brand-500" />,
+        to: `/shop?cat=${encodeURIComponent(cat.name)}`
+      };
+    });
+    mapped.push({
+      label: 'Custom Order',
+      icon: <Sparkles size={32} className="text-accent-500" />,
+      to: '/contact'
+    });
+    return mapped;
+  }, [categories]);
 
   return (
     <div className="min-h-screen">
@@ -132,7 +152,7 @@ export default function HomePage() {
       <section className="py-16 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {HERO_CATEGORIES.map(c => (
+            {dynamicCategories.map(c => (
               <Link
                 key={c.to}
                 to={c.to}

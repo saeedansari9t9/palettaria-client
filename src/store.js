@@ -70,9 +70,68 @@ export const useProductStore = create((set) => ({
   },
 }));
 
-// Export PRODUCTS for compatibility while components are transitioning
-export const PRODUCTS = []; // Initially empty, populated by fetchProducts
+// ─── Category Store ──────────────────────────────────────────────────────────
+export const useCategoryStore = create((set, get) => ({
+  categories: [],
+  loading: false,
 
+  fetchCategories: async () => {
+    set({ loading: true });
+    try {
+      const res = await axios.get(`${API_URL}/categories`);
+      set({ categories: res.data, loading: false });
+    } catch (err) {
+      console.error('Failed to fetch categories:', err);
+      set({ loading: false });
+    }
+  },
+
+  addCategory: async (categoryData) => {
+    try {
+      const { token } = useAuthStore.getState();
+      const res = await axios.post(`${API_URL}/categories`, categoryData, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      set(state => ({ categories: [...state.categories, res.data] }));
+      return { ok: true, data: res.data };
+    } catch (err) {
+      return { ok: false, error: err.response?.data?.error || err.message };
+    }
+  },
+
+  updateCategory: async (id, categoryData) => {
+    try {
+      const { token } = useAuthStore.getState();
+      const res = await axios.patch(`${API_URL}/categories/${id}`, categoryData, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      set(state => ({
+        categories: state.categories.map(c => ((c._id === id || c.id === id) ? res.data : c))
+      }));
+      return { ok: true, data: res.data };
+    } catch (err) {
+      return { ok: false, error: err.response?.data?.error || err.message };
+    }
+  },
+
+  deleteCategory: async (id) => {
+    try {
+      const { token } = useAuthStore.getState();
+      await axios.delete(`${API_URL}/categories/${id}`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      set(state => ({
+        categories: state.categories.filter(c => c._id !== id && c.id !== id)
+      }));
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err.response?.data?.error || err.message };
+    }
+  },
+}));
+
+// Export PRODUCTS and CATEGORIES for backward compatibility
+export const PRODUCTS = []; // Initially empty, populated by fetchProducts
 export const CATEGORIES = ['All', 'Clay Art', 'Paintings', 'Islamic Art'];
 
 // ─── Cart Store ──────────────────────────────────────────────────────────────

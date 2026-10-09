@@ -57,9 +57,9 @@ export default function ContactPage() {
                 {
                   icon: <MessageCircle size={22} className="text-brand-500" />,
                   title: 'WhatsApp',
-                  val: 'Message us on IG first!',
-                  href: '#',
-                  sub: 'Contact via Instagram for WhatsApp number'
+                  val: '0327-8282721',
+                  href: 'https://wa.me/923278282721',
+                  sub: 'Chat with us directly on WhatsApp'
                 },
               ].map(c => (
                 <a

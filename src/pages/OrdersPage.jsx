@@ -68,9 +68,22 @@ export default function OrdersPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3">
                     <div className="text-sm text-gray-500">
                       Payment: <span className="capitalize font-medium">{order.paymentMethod?.replace('_', ' ') || 'N/A'}</span>
-                      <span className={`ml-2 badge ${order.paymentStatus === 'paid' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
-                        {order.paymentStatus || 'pending'}
+                      <span className={`ml-2 badge ${
+                        order.paymentStatus === 'paid'
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60 font-semibold'
+                          : order.paymentStatus === 'advance_received'
+                          ? 'bg-indigo-50 text-indigo-700 border border-indigo-200/60 font-semibold'
+                          : 'bg-amber-50 text-amber-700 border border-amber-200/60 font-semibold'
+                      }`}>
+                        {order.paymentStatus === 'advance_received'
+                          ? `Advance: Rs. ${(order.advanceAmount || 0).toLocaleString()}`
+                          : (order.paymentStatus?.replace('_', ' ') || 'pending')}
                       </span>
+                      {order.paymentStatus === 'advance_received' && (
+                        <span className="ml-2 text-xs text-amber-700 font-bold bg-amber-50 border border-amber-200/60 px-2 py-0.5 rounded-full">
+                          Remaining Due: Rs. {Math.max(0, order.total - (order.advanceAmount || 0)).toLocaleString()}
+                        </span>
+                      )}
                     </div>
                     <span className="font-bold text-gray-900">Total: Rs. {(order.total || 0).toLocaleString()}</span>
                   </div>

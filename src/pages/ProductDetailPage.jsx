@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
-import { ShoppingBag, Star, ArrowLeft, Plus, Minus, Truck, Shield, RefreshCw, Search } from 'lucide-react';
+import { useParams, Link, useNavigate } from 'react-router-dom';
+import { ShoppingBag, Star, ArrowLeft, Plus, Minus, Truck, Shield, RefreshCw, Search, Sparkles } from 'lucide-react';
 import { useProductStore, useCartStore } from '../store';
 import toast from 'react-hot-toast';
 import ProductCard from '../components/ProductCard';
 export default function ProductDetailPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { products, fetchProducts, loading } = useProductStore();
   const product = products.find(p => p._id === id || p.id === Number(id));
   const [qty, setQty] = useState(1);
@@ -28,6 +29,7 @@ export default function ProductDetailPage() {
 
   const related = products.filter(p => p.category === product.category && (p._id !== product._id && p.id !== product.id)).slice(0, 4);
   const images = (product.images && product.images.length > 0) ? product.images : [product.image];
+  const specs = (product.specifications || []).filter(s => s && s.key && s.value && s.value.trim() !== '');
   const discount = product.originalPrice
     ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
     : 0;
@@ -38,6 +40,11 @@ export default function ProductDetailPage() {
       style: { borderRadius: '12px' },
       iconTheme: { primary: '#e04d95', secondary: '#fff' },
     });
+  };
+
+  const handleBuyNow = () => {
+    addItem(product, qty);
+    navigate('/checkout');
   };
 
   return (
@@ -119,6 +126,29 @@ export default function ProductDetailPage() {
               </div>
             )}
 
+            {/* Specifications / Key-Value Details */}
+            {specs.length > 0 && (
+              <div className="mb-6 rounded-2xl border border-gray-100 bg-gray-50/70 p-4 sm:p-5 shadow-xs">
+                <div className="flex items-center gap-2 mb-3 pb-2.5 border-b border-gray-200/60">
+                  <Sparkles size={16} className="text-brand-500" />
+                  <h3 className="font-semibold text-gray-900 text-sm tracking-wide">Product Specifications</h3>
+                </div>
+                <div className="space-y-1.5">
+                  {specs.map((item, idx) => (
+                    <div key={idx} className="flex flex-col sm:flex-row sm:items-baseline text-sm gap-1 sm:gap-4 py-1.5 border-b border-gray-100/80 last:border-b-0">
+                      <span className="font-semibold text-gray-800 shrink-0 sm:w-44 text-xs sm:text-sm flex items-center gap-1.5">
+                        <span className="w-1.5 h-1.5 rounded-full bg-brand-400 shrink-0"></span>
+                        {item.key}:
+                      </span>
+                      <span className="text-gray-600 text-xs sm:text-sm leading-relaxed">
+                        {item.value}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
 
             {/* Qty */}
             <div className="flex items-center gap-4 mb-6">
@@ -146,9 +176,9 @@ export default function ProductDetailPage() {
                 <ShoppingBag size={20} />
                 Add to Cart — Rs. {(product.price * qty).toLocaleString()}
               </button>
-              <Link to="/checkout" className="btn-secondary py-4 px-6 text-base">
+              <button onClick={handleBuyNow} className="btn-secondary py-4 px-6 text-base cursor-pointer">
                 Buy Now
-              </Link>
+              </button>
             </div>
 
             {/* Info chips */}
