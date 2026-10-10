@@ -18,7 +18,7 @@ export default function ContactPage() {
 
   return (
     <div className="min-h-screen pt-20 bg-gray-50">
-      <div 
+      <div
         className="relative py-28 md:py-40 text-center text-white bg-cover bg-center bg-no-repeat overflow-hidden mb-12"
         style={{
           backgroundImage: `url(${contactBg})`,
@@ -26,7 +26,7 @@ export default function ContactPage() {
       >
         {/* Dark overlay for readability */}
         <div className="absolute inset-0 bg-black/30" />
-        
+
         <div className="relative z-10">
           <h1 className="font-display text-4xl font-bold mb-2">Contact Us</h1>
           <p className="text-brand-100">Custom orders, questions, or just a hello? We'd love to hear from you!</p>
@@ -96,7 +96,7 @@ export default function ContactPage() {
                 <div className="text-6xl mb-4">💌</div>
                 <h3 className="text-xl font-bold text-gray-800 mb-2">Message Sent!</h3>
                 <p className="text-gray-500">We'll get back to you as soon as possible.</p>
-                <button onClick={() => { setSent(false); setForm({ name:'',email:'',subject:'',message:'' }); }} className="btn-primary mt-6">Send Another</button>
+                <button onClick={() => { setSent(false); setForm({ name: '', email: '', subject: '', message: '' }); }} className="btn-primary mt-6">Send Another</button>
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4">

@@ -11,6 +11,9 @@ import {
 import toast from 'react-hot-toast';
 
 import logo from '../assets/logo.png';
+import UsersTab from '../components/admin/UsersTab';
+import SettingsTab from '../components/admin/SettingsTab';
+import AdminNavbar from '../components/admin/AdminNavbar';
 
 export const DEFAULT_SPEC_KEYS = [
   { key: 'Size / Dimensions', placeholder: 'e.g. Width 31 inches, Height 31 inches' },
@@ -879,16 +882,58 @@ function ComingSoon({ title, icon: Icon }) {
 
 // ── Analytics Tab ─────────────────────────────────────────────────────────────
 function AnalyticsTab({ orders, products }) {
+  const { categories, fetchCategories } = useCategoryStore();
+
+  useEffect(() => {
+    fetchCategories();
+  }, [fetchCategories]);
+
   const total = orders?.reduce((s, o) => s + (o.total || 0), 0) || 0;
   const delivered = orders?.filter(o => o.status === 'delivered').length || 0;
   const pending = orders?.filter(o => o.status === 'pending').length || 0;
   
-  const catSales = products?.reduce((acc, p) => {
-    const sold = orders?.flatMap(o => o.items || []).filter(i => (i.id === (p._id || p.id))).reduce((s, i) => s + (i.qty || 0), 0) || 0;
-    if (!acc[p.category]) acc[p.category] = 0;
-    acc[p.category] += sold;
-    return acc;
-  }, {}) || {};
+  // 1. Initialize ALL registered categories from category store (so all 5+ categories appear)
+  const catSales = {};
+  categories?.forEach(c => {
+    const catName = typeof c === 'string' ? c : c.name;
+    if (catName && catName !== 'All') {
+      catSales[catName] = 0;
+    }
+  });
+
+  // 2. Also ensure any category present on existing products is included
+  products?.forEach(p => {
+    if (p.category && catSales[p.category] === undefined) {
+      catSales[p.category] = 0;
+    }
+  });
+
+  // 3. Count products per category for additional context
+  const catProductCounts = {};
+  products?.forEach(p => {
+    if (p.category) {
+      catProductCounts[p.category] = (catProductCounts[p.category] || 0) + 1;
+    }
+  });
+
+  // 4. Calculate total sold items from order history
+  orders?.forEach(o => {
+    (o.items || []).forEach(item => {
+      const matchedProd = products?.find(p => (
+        (p._id && String(p._id) === String(item.id)) ||
+        (p.id && String(p.id) === String(item.id)) ||
+        (p.name && p.name.toLowerCase() === item.name?.toLowerCase())
+      ));
+
+      const catName = matchedProd?.category || item.category;
+      if (catName) {
+        if (catSales[catName] === undefined) {
+          catSales[catName] = 0;
+        }
+        catSales[catName] += (Number(item.qty) || 1);
+      }
+    });
+  });
 
   const maxSales = Math.max(...Object.values(catSales), 1);
 
@@ -909,41 +954,70 @@ function AnalyticsTab({ orders, products }) {
         </div>
       </div>
 
-      <div className="card p-6">
-        <h3 className="font-semibold text-gray-900 mb-4">Sales by Category</h3>
-        <div className="space-y-3">
-          {Object.entries(catSales).map(([cat, qty]) => (
-            <div key={cat}>
-              <div className="flex justify-between text-sm mb-1">
-                <span className="font-medium text-gray-700">{cat}</span>
-                <span className="text-gray-500">{qty} sold</span>
-              </div>
-              <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-gradient-to-r from-brand-400 to-brand-600 rounded-full transition-all duration-700"
-                  style={{ width: `${(qty / maxSales) * 100}%` }}
-                />
-              </div>
+      {/* ── 2-Column Grid: Left (Sales by Category) & Right (Recent Orders) ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        {/* Left Column: Sales by Category */}
+        <div className="card p-6">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h3 className="font-semibold text-gray-900">Sales by Category</h3>
+              <p className="text-xs text-gray-400 mt-0.5">Showing performance across all {Object.keys(catSales).length} store categories</p>
             </div>
-          ))}
-        </div>
-      </div>
+            <span className="text-xs font-medium text-gray-500 bg-gray-100 px-2.5 py-1 rounded-full">
+              {Object.keys(catSales).length} Categories
+            </span>
+          </div>
 
-      <div className="card p-6">
-        <h3 className="font-semibold text-gray-900 mb-4">Recent Orders</h3>
-        <div className="space-y-3">
-          {orders.slice(0, 5).map(o => (
-            <div key={o.id} className="flex items-center justify-between py-2 border-b border-gray-50 last:border-0">
-              <div>
-                <span className="font-semibold text-brand-600 text-sm">{o.id}</span>
-                <span className="text-gray-600 text-sm ml-2">{o.customer}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="font-semibold text-gray-900 text-sm">Rs. {o.total.toLocaleString()}</span>
-                <span className={`badge capitalize text-xs ${STATUS_COLOR[o.status]}`}>{o.status}</span>
-              </div>
-            </div>
-          ))}
+          <div className="space-y-4">
+            {Object.entries(catSales).map(([cat, qty]) => {
+              const productCount = catProductCounts[cat] || 0;
+              return (
+                <div key={cat} className="space-y-1">
+                  <div className="flex justify-between text-sm">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium text-gray-800">{cat}</span>
+                      <span className="text-[11px] text-gray-400 font-normal">
+                        ({productCount} {productCount === 1 ? 'product' : 'products'})
+                      </span>
+                    </div>
+                    <span className={`text-xs font-semibold ${qty > 0 ? 'text-brand-600' : 'text-gray-400'}`}>
+                      {qty} sold
+                    </span>
+                  </div>
+                  <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-gradient-to-r from-brand-400 to-brand-600 rounded-full transition-all duration-700"
+                      style={{ width: `${(qty / maxSales) * 100}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Right Column: Recent Orders */}
+        <div className="card p-6">
+          <h3 className="font-semibold text-gray-900 mb-4">Recent Orders</h3>
+
+          <div className="space-y-3">
+            {orders.length === 0 ? (
+              <p className="text-xs text-gray-400 py-6 text-center">No recent orders found</p>
+            ) : (
+              orders.slice(0, 5).map(o => (
+                <div key={o.id} className="flex items-center justify-between py-2 border-b border-gray-50 last:border-0">
+                  <div>
+                    <span className="font-semibold text-brand-600 text-sm">{o.id}</span>
+                    <span className="text-gray-600 text-sm ml-2">{o.customer}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-gray-900 text-sm">Rs. {o.total.toLocaleString()}</span>
+                    <span className={`badge capitalize text-xs ${STATUS_COLOR[o.status]}`}>{o.status}</span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
         </div>
       </div>
     </div>
@@ -1187,6 +1261,7 @@ export default function AdminPage() {
   const [showProductModal, setShowProductModal] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     if (isAdmin) {
@@ -1214,24 +1289,38 @@ export default function AdminPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 pt-16 flex">
+    <div className="min-h-screen bg-gray-50 flex">
       {/* Sidebar */}
-      <aside className="w-56 bg-white border-r border-gray-100 fixed top-16 bottom-0 flex flex-col py-4 z-30 shadow-sm hidden md:flex">
-        <div className="px-4 mb-6 flex items-center gap-2">
-          <img src={logo} alt="Logo" className="w-8 h-8 rounded-full object-cover" />
-          <div>
-            <div className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider leading-none mb-0.5">Admin Panel</div>
-            <div className="text-xs font-bold text-gray-700 leading-none">palettaria.com</div>
+      <aside className={`w-56 bg-white border-r border-gray-100 fixed top-0 bottom-0 left-0 flex flex-col py-4 z-40 shadow-sm transition-transform duration-200 md:translate-x-0 ${
+        isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+      }`}>
+        <div className="px-4 mb-5 flex items-center justify-between pt-1">
+          <div className="flex items-center gap-2">
+            <img src={logo} alt="Logo" className="w-8 h-8 rounded-full object-cover shadow-2xs" />
+            <div>
+              <div className="text-[10px] font-bold text-brand-600 uppercase tracking-wider leading-none mb-0.5">Admin Panel</div>
+              <div className="text-xs font-bold text-gray-800 leading-none">palettaria.com</div>
+            </div>
           </div>
+          {/* Mobile close button */}
+          <button
+            onClick={() => setIsMobileMenuOpen(false)}
+            className="md:hidden p-1 text-gray-400 hover:text-gray-600 rounded-lg cursor-pointer"
+          >
+            <X size={18} />
+          </button>
         </div>
         <nav className="flex-1 px-2 space-y-1">
           {NAV_ITEMS.map(item => (
             <button
               key={item.id}
-              onClick={() => navigate(`/admin/${item.id}`)}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 ${
+              onClick={() => {
+                navigate(`/admin/${item.id}`);
+                setIsMobileMenuOpen(false);
+              }}
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 cursor-pointer ${
                 activeTab === item.id
-                  ? 'bg-brand-50 text-brand-700'
+                  ? 'bg-brand-50 text-brand-700 font-semibold shadow-2xs'
                   : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
               }`}
             >
@@ -1250,22 +1339,37 @@ export default function AdminPage() {
         </div>
       </aside>
 
-      {/* Main */}
-      <main className="flex-1 md:ml-56 p-4 md:p-8">
-        {/* Mobile tab bar */}
-        <div className="flex gap-2 mb-6 overflow-x-auto md:hidden pb-2 no-scrollbar">
-          {NAV_ITEMS.map(item => (
-            <button
-              key={item.id}
-              onClick={() => navigate(`/admin/${item.id}`)}
-              className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-all ${
-                activeTab === item.id ? 'bg-brand-500 text-white' : 'bg-white text-gray-600 border border-gray-200'
-              }`}
-            >
-              {item.icon} {item.label}
-            </button>
-          ))}
-        </div>
+      {/* Mobile Drawer Backdrop */}
+      {isMobileMenuOpen && (
+        <div
+          onClick={() => setIsMobileMenuOpen(false)}
+          className="fixed inset-0 bg-black/40 z-30 md:hidden backdrop-blur-2xs animate-in fade-in duration-150"
+        />
+      )}
+
+      {/* Main Area with Admin Navbar Header */}
+      <div className="flex-1 md:ml-56 flex flex-col min-h-screen">
+        <AdminNavbar
+          activeTab={activeTab}
+          onToggleMobileMenu={() => setIsMobileMenuOpen(prev => !prev)}
+          isMobileMenuOpen={isMobileMenuOpen}
+        />
+
+        <main className="flex-1 p-4 md:p-8">
+          {/* Mobile quick tab pills */}
+          <div className="flex gap-2 mb-6 overflow-x-auto md:hidden pb-2 no-scrollbar">
+            {NAV_ITEMS.map(item => (
+              <button
+                key={item.id}
+                onClick={() => navigate(`/admin/${item.id}`)}
+                className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-all cursor-pointer ${
+                  activeTab === item.id ? 'bg-brand-500 text-white font-semibold' : 'bg-white text-gray-600 border border-gray-200'
+                }`}
+              >
+                {item.icon} {item.label}
+              </button>
+            ))}
+          </div>
 
         {/* Dashboard */}
         {activeTab === 'dashboard' && (
@@ -1359,18 +1463,25 @@ export default function AdminPage() {
 
         {activeTab === 'users' && (
           <div>
-            <h1 className="font-display text-2xl font-bold text-gray-900 mb-6">User Management</h1>
-            <ComingSoon title="User Management" icon={Users} />
+            <div className="mb-6">
+              <h1 className="font-display text-2xl font-bold text-gray-900">User Management</h1>
+              <p className="text-xs text-gray-400 mt-1">Manage registered users, inspect customer order records, and control administrator roles.</p>
+            </div>
+            <UsersTab />
           </div>
         )}
 
         {activeTab === 'settings' && (
           <div>
-            <h1 className="font-display text-2xl font-bold text-gray-900 mb-6">Settings</h1>
-            <ComingSoon title="Admin Settings" icon={Settings} />
+            <div className="mb-6">
+              <h1 className="font-display text-2xl font-bold text-gray-900">Admin & Store Settings</h1>
+              <p className="text-xs text-gray-400 mt-1">Configure brand identity, shipping policies, receiving accounts, and administrator credentials.</p>
+            </div>
+            <SettingsTab />
           </div>
         )}
-      </main>
+        </main>
+      </div>
 
       <ProductModal 
         isOpen={showProductModal} 

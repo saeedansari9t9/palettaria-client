@@ -200,6 +200,7 @@ export const useAuthStore = create(
           return { ok: false, error: err.response?.data?.error || 'Registration failed' };
         }
       },
+      updateUser: (updatedUser) => set(state => ({ user: { ...state.user, ...updatedUser } })),
     }),
     { name: 'palettaria-auth' }
   )
@@ -263,4 +264,152 @@ export const useOrderStore = create((set, get) => ({
       return { ok: false, error: err.response?.data?.error || err.message };
     }
   },
+}));
+
+// ─── Settings Store ──────────────────────────────────────────────────────────
+export const DEFAULT_SETTINGS = {
+  storeName: 'Palettaria',
+  tagline: 'Handmade with love & devotion',
+  announcement: 'Free shipping on orders above Rs. 2,500 across Pakistan! ✨',
+  contactEmail: 'palettaria.art@gmail.com',
+  phone: '0327-8282721',
+  whatsapp: '0327-8282721',
+  address: 'Studio Palettaria, Karachi, Pakistan',
+  city: 'Karachi',
+  currency: 'PKR',
+  currencySymbol: 'Rs.',
+  shippingFee: 200,
+  freeShippingThreshold: 2500,
+  estimatedDeliveryDays: '3 - 5 business days',
+  enableCOD: true,
+  enableWhatsAppCheckout: true,
+  advancePaymentRequired: true,
+  advancePercent: 50,
+  jazzCashTitle: 'Saeed Ansari',
+  jazzCashNumber: '0327-8282721',
+  easyPaisaTitle: 'Saeed Ansari',
+  easyPaisaNumber: '0327-8282721',
+  bankName: 'Meezan Bank',
+  bankAccountTitle: 'Saeed Ansari',
+  bankAccountNumber: '0101-0102030405',
+  bankIban: 'PK12MEZN0001010102030405',
+  instagramUrl: 'https://instagram.com/palettaria',
+  facebookUrl: '',
+};
+
+export const useSettingsStore = create((set, get) => ({
+  settings: DEFAULT_SETTINGS,
+  loading: false,
+  error: null,
+
+  fetchSettings: async () => {
+    set({ loading: true });
+    try {
+      const res = await axios.get(`${API_URL}/settings`);
+      set({ settings: { ...DEFAULT_SETTINGS, ...res.data }, loading: false });
+    } catch (err) {
+      set({ error: err.message, loading: false });
+    }
+  },
+
+  updateSettings: async (newSettings) => {
+    try {
+      const { token } = useAuthStore.getState();
+      const res = await axios.put(`${API_URL}/settings`, newSettings, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      set({ settings: { ...DEFAULT_SETTINGS, ...res.data } });
+      return { ok: true, data: res.data };
+    } catch (err) {
+      return { ok: false, error: err.response?.data?.error || err.message };
+    }
+  },
+
+  changePassword: async ({ currentPassword, newPassword }) => {
+    try {
+      const { token } = useAuthStore.getState();
+      const res = await axios.post(`${API_URL}/auth/change-password`, { currentPassword, newPassword }, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      return { ok: true, message: res.data.message };
+    } catch (err) {
+      return { ok: false, error: err.response?.data?.error || err.message };
+    }
+  },
+
+  updateProfile: async ({ name, email }) => {
+    try {
+      const { token } = useAuthStore.getState();
+      const res = await axios.patch(`${API_URL}/auth/profile`, { name, email }, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      useAuthStore.getState().updateUser(res.data.user);
+      return { ok: true, user: res.data.user };
+    } catch (err) {
+      return { ok: false, error: err.response?.data?.error || err.message };
+    }
+  }
+}));
+
+// ─── Users Store ─────────────────────────────────────────────────────────────
+export const useUserStore = create((set, get) => ({
+  users: [],
+  loading: false,
+  error: null,
+
+  fetchUsers: async () => {
+    set({ loading: true });
+    try {
+      const { token } = useAuthStore.getState();
+      const res = await axios.get(`${API_URL}/users`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      set({ users: res.data, loading: false });
+    } catch (err) {
+      set({ error: err.response?.data?.error || err.message, loading: false });
+    }
+  },
+
+  addUser: async (userData) => {
+    try {
+      const { token } = useAuthStore.getState();
+      const res = await axios.post(`${API_URL}/users`, userData, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      set(state => ({ users: [res.data, ...state.users] }));
+      return { ok: true, data: res.data };
+    } catch (err) {
+      return { ok: false, error: err.response?.data?.error || err.message };
+    }
+  },
+
+  updateUserRole: async (id, role) => {
+    try {
+      const { token } = useAuthStore.getState();
+      const res = await axios.patch(`${API_URL}/users/${id}/role`, { role }, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      set(state => ({
+        users: state.users.map(u => u._id === id ? { ...u, role: res.data.role } : u)
+      }));
+      return { ok: true, data: res.data };
+    } catch (err) {
+      return { ok: false, error: err.response?.data?.error || err.message };
+    }
+  },
+
+  deleteUser: async (id) => {
+    try {
+      const { token } = useAuthStore.getState();
+      await axios.delete(`${API_URL}/users/${id}`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      set(state => ({
+        users: state.users.filter(u => u._id !== id)
+      }));
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err.response?.data?.error || err.message };
+    }
+  }
 }));

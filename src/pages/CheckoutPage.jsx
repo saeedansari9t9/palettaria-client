@@ -27,10 +27,10 @@ const PAYMENT_METHODS = [
     desc: 'Instant confirmation & chat on WhatsApp with full items, specifications & address',
     badge: 'Direct & Fast'
   },
-  { id: 'cod',           label: 'Cash on Delivery',  icon: <Truck size={18} />,       desc: 'Pay when you receive your order' },
-  { id: 'jazzcash',      label: 'JazzCash',           icon: <Smartphone size={18} />,  desc: 'Send to 0327-8282721' },
-  { id: 'easypaisa',     label: 'EasyPaisa',          icon: <Smartphone size={18} />,  desc: 'Send to 0327-8282721' },
-  { id: 'bank_transfer', label: 'Bank Transfer',      icon: <Building2 size={18} />,   desc: 'Meezan / HBL — details after order' },
+  { id: 'cod', label: 'Cash on Delivery', icon: <Truck size={18} />, desc: 'Pay when you receive your order' },
+  { id: 'jazzcash', label: 'JazzCash', icon: <Smartphone size={18} />, desc: 'Send to 0327-8282721' },
+  { id: 'easypaisa', label: 'EasyPaisa', icon: <Smartphone size={18} />, desc: 'Send to 0327-8282721' },
+  { id: 'bank_transfer', label: 'Bank Transfer', icon: <Building2 size={18} />, desc: 'Meezan / HBL — details after order' },
 ];
 
 export const buildWhatsAppOrderMessage = ({ orderId, form, items, subtotal, shipping, total, paymentMethod }) => {
@@ -245,9 +245,8 @@ export default function CheckoutPage() {
         <div className="flex items-center gap-4 mb-8">
           {['Shipping Info', 'Payment'].map((label, i) => (
             <div key={label} className="flex items-center gap-2">
-              <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
-                step > i + 1 ? 'bg-green-500 text-white' : step === i + 1 ? 'bg-brand-500 text-white' : 'bg-gray-200 text-gray-500'
-              }`}>
+              <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition-all ${step > i + 1 ? 'bg-green-500 text-white' : step === i + 1 ? 'bg-brand-500 text-white' : 'bg-gray-200 text-gray-500'
+                }`}>
                 {step > i + 1 ? '✓' : i + 1}
               </div>
               <span className={`text-sm font-medium ${step === i + 1 ? 'text-brand-600' : 'text-gray-400'}`}>{label}</span>
@@ -314,13 +313,12 @@ export default function CheckoutPage() {
                     {PAYMENT_METHODS.map(m => (
                       <label
                         key={m.id}
-                        className={`flex items-center gap-4 p-4 rounded-xl border-2 cursor-pointer transition-all ${
-                          form.payment === m.id
+                        className={`flex items-center gap-4 p-4 rounded-xl border-2 cursor-pointer transition-all ${form.payment === m.id
                             ? m.id === 'whatsapp'
                               ? 'border-[#25D366] bg-[#25D366]/5 shadow-xs'
                               : 'border-brand-500 bg-brand-50 shadow-xs'
                             : 'border-gray-200 hover:border-brand-300'
-                        }`}
+                          }`}
                       >
                         <input
                           type="radio"
